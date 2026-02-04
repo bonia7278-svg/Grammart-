@@ -2,23 +2,22 @@
 <html lang="bn">
 <head>
 <meta charset="UTF-8">
-<title>GramMart | Online Village Market</title>
+<title>GramMart</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 body{margin:0;font-family:Arial;background:#f1f3f6}
 header{background:#2874f0;color:#fff;padding:12px;text-align:center}
-.products{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px;padding:15px}
-.card{background:#fff;border-radius:5px;padding:10px;cursor:pointer}
-.card img{width:100%;height:150px;object-fit:cover}
-.price{color:green;font-weight:bold}
-button{padding:10px;border:none;border-radius:4px;cursor:pointer}
-.buy{background:#ff9f00;width:100%}
-.adminBtn{background:#388e3c;color:#fff;margin:10px}
+.products{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:15px;padding:15px}
+.card{background:#fff;padding:10px;border-radius:5px}
+.card img{width:100%;height:140px;object-fit:cover}
+button{padding:8px;border:none;border-radius:4px;cursor:pointer}
+.cartBtn{background:#ff9f00;width:100%}
 .modal{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.6)}
-.box{background:#fff;margin:5% auto;padding:15px;width:90%;max-width:400px;border-radius:5px}
-input,textarea{width:100%;padding:8px;margin:5px 0}
-.close{float:right;color:red;cursor:pointer}
-footer{text-align:center;padding:15px}
+.box{background:#fff;margin:5% auto;padding:15px;width:90%;max-width:420px;border-radius:5px}
+input,textarea{width:100%;padding:7px;margin:5px 0}
+.close{float:right;color:red}
+.price{color:green;font-weight:bold}
+footer{text-align:center;padding:12px}
 </style>
 </head>
 
@@ -26,113 +25,104 @@ footer{text-align:center;padding:15px}
 
 <header>
 <h2>🛒 GramMart</h2>
-<p>গ্রামের জিনিস, গ্রামের দাম</p>
-<button class="adminBtn" onclick="openAdmin()">Admin Panel</button>
+<p>Simple Village E-Commerce</p>
+<button onclick="openCart()">🛍️ Cart (<span id="cartCount">0</span>)</button>
 </header>
 
 <div class="products" id="productList"></div>
 
-<!-- PRODUCT DETAILS -->
-<div class="modal" id="detailModal">
-  <div class="box">
-    <span class="close" onclick="closeAll()">✖</span>
-    <img id="dimg" style="width:100%;height:180px;object-fit:cover">
-    <h3 id="dname"></h3>
-    <p id="dprice"></p>
-    <p id="ddesc"></p>
-    <button class="buy" onclick="openOrder()">Order Now (COD)</button>
-  </div>
+<!-- CART -->
+<div class="modal" id="cartModal">
+<div class="box">
+<span class="close" onclick="closeAll()">✖</span>
+<h3>Your Cart</h3>
+<div id="cartItems"></div>
+<p>Delivery: ₹<span id="delivery">20</span></p>
+<h4>Total: ₹<span id="total"></span></h4>
+<button onclick="checkout()">Checkout</button>
+</div>
 </div>
 
-<!-- ORDER FORM -->
-<div class="modal" id="orderModal">
-  <div class="box">
-    <span class="close" onclick="closeAll()">✖</span>
-    <h3>Delivery Details</h3>
-    <input id="cname" placeholder="আপনার নাম">
-    <input id="cphone" placeholder="ফোন নম্বর">
-    <textarea id="caddress" placeholder="সম্পূর্ণ ঠিকানা"></textarea>
-    <input id="cqty" placeholder="পরিমাণ">
-    <p>Payment: <b>Cash on Delivery</b></p>
-    <button class="buy" onclick="sendOrder()">Confirm Order</button>
-  </div>
+<!-- CHECKOUT -->
+<div class="modal" id="checkoutModal">
+<div class="box">
+<span class="close" onclick="closeAll()">✖</span>
+<h3>Delivery Details</h3>
+<input id="name" placeholder="Name">
+<input id="phone" placeholder="Phone">
+<textarea id="address" placeholder="Full Address"></textarea>
+<p><b>Payment:</b> Cash on Delivery</p>
+<button onclick="placeOrder()">Place Order</button>
 </div>
-
-<!-- ADMIN PANEL -->
-<div class="modal" id="adminModal">
-  <div class="box">
-    <span class="close" onclick="closeAll()">✖</span>
-    <h3>Add Product</h3>
-    <input id="pname" placeholder="Product name">
-    <input id="pprice" placeholder="Price">
-    <input id="pimg" placeholder="Image URL">
-    <textarea id="pdesc" placeholder="Description"></textarea>
-    <button class="adminBtn" onclick="addProduct()">Add</button>
-    <hr>
-    <h4>Remove Product</h4>
-    <div id="adminList"></div>
-  </div>
 </div>
 
 <script>
 let adminPhone="917810931188";
-let products=JSON.parse(localStorage.getItem("products"))||[
- {name:"চাল",price:"₹50/kg",img:"https://i.imgur.com/8Qf4K8M.jpg",desc:"খাঁটি গ্রামের চাল"},
- {name:"ডাল",price:"₹90/kg",img:"https://i.imgur.com/2nCt3S6.jpg",desc:"ভালো মানের ডাল"}
+let deliveryCharge=20;
+
+let products=[
+ {name:"চাল",price:50,img:"https://i.imgur.com/8Qf4K8M.jpg"},
+ {name:"ডাল",price:90,img:"https://i.imgur.com/2nCt3S6.jpg"},
+ {name:"আলু",price:30,img:"https://i.imgur.com/6zQKZ8n.jpg"}
 ];
-let current={};
+
+let cart=[];
 
 function render(){
- localStorage.setItem("products",JSON.stringify(products));
- let html="";
+ let h="";
  products.forEach((p,i)=>{
-  html+=`<div class="card" onclick="openDetail(${i})">
-  <img src="${p.img}"><h3>${p.name}</h3>
-  <p class="price">${p.price}</p></div>`;
+  h+=`<div class="card">
+  <img src="${p.img}">
+  <h4>${p.name}</h4>
+  <p class="price">₹${p.price}</p>
+  <button class="cartBtn" onclick="addCart(${i})">Add to Cart</button>
+  </div>`;
  });
- document.getElementById("productList").innerHTML=html;
- adminList();
+ productList.innerHTML=h;
 }
 render();
 
-function openDetail(i){
- current=products[i];
- dimg.src=current.img;
- dname.innerText=current.name;
- dprice.innerText=current.price;
- ddesc.innerText=current.desc;
- detailModal.style.display="block";
+function addCart(i){
+ let item=cart.find(c=>c.name==products[i].name);
+ if(item){item.qty++;}
+ else{cart.push({...products[i],qty:1});}
+ updateCart();
 }
-function openOrder(){
- detailModal.style.display="none";
- orderModal.style.display="block";
+
+function updateCart(){
+ cartCount.innerText=cart.reduce((a,b)=>a+b.qty,0);
+ let h="",sum=0;
+ cart.forEach((c,i)=>{
+  sum+=c.price*c.qty;
+  h+=`<p>${c.name} x ${c.qty} = ₹${c.price*c.qty}</p>`;
+ });
+ cartItems.innerHTML=h||"Cart Empty";
+ total.innerText=sum+deliveryCharge;
 }
-function sendOrder(){
- let msg=`🛒 New Order (GramMart)
-Product: ${current.name}
-Price: ${current.price}
-Qty: ${cqty.value}
-Name: ${cname.value}
-Phone: ${cphone.value}
-Address: ${caddress.value}
-Payment: Cash on Delivery`;
+
+function openCart(){
+ updateCart();
+ cartModal.style.display="block";
+}
+
+function checkout(){
+ cartModal.style.display="none";
+ checkoutModal.style.display="block";
+}
+
+function placeOrder(){
+ let msg="🛒 GramMart New Order\n";
+ cart.forEach(c=>{
+  msg+=`${c.name} x ${c.qty} = ₹${c.price*c.qty}\n`;
+ });
+ msg+=`Delivery: ₹${deliveryCharge}\n`;
+ msg+=`Total: ₹${total.innerText}\n\n`;
+ msg+=`Name: ${name.value}\nPhone: ${phone.value}\nAddress: ${address.value}\nPayment: COD`;
  window.open("https://wa.me/"+adminPhone+"?text="+encodeURIComponent(msg));
 }
-function openAdmin(){adminModal.style.display="block";}
-function addProduct(){
- products.push({name:pname.value,price:pprice.value,img:pimg.value,desc:pdesc.value});
- render(); alert("Product Added");
-}
-function removeProduct(i){products.splice(i,1);render();}
-function adminList(){
- let h="";
- products.forEach((p,i)=>{
-  h+=`<p>${p.name} <button onclick="removeProduct(${i})">Remove</button></p>`;
- });
- document.getElementById("adminList").innerHTML=h;
-}
+
 function closeAll(){
- detailModal.style.display=orderModal.style.display=adminModal.style.display="none";
+ cartModal.style.display=checkoutModal.style.display="none";
 }
 </script>
 
